@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Who owns the pocket? NFL space control</title>
+<style>
+  :root{
+    --ink:#141414; --muted:#6b6b6b; --faint:#9a9a9a; --rule:#dcdcdc; --rule2:#ececec; --bg:#fff;
+    --def:#1d5fa6; --off:#c8661c; --bad:#b4400f;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+       font-variant-numeric:tabular-nums}
+  .wrap{max-width:1120px;margin:0 auto;padding:28px 24px 56px}
+  header{border-bottom:2px solid var(--ink);padding-bottom:14px;margin-bottom:20px}
+  .kicker{font-size:12px;color:var(--muted);margin:0 0 6px}
+  h1{font-size:28px;line-height:1.15;margin:0 0 8px;font-weight:700;letter-spacing:-.3px}
+  .lede{margin:0;color:#333;max-width:720px;font-size:15px}
+  h2{font-size:18px;margin:0 0 4px;letter-spacing:-.1px}
+  .sub{font-size:13px;color:var(--muted);margin:0 0 14px;max-width:760px}
+  section{margin-top:40px;border-top:1px solid var(--ink);padding-top:16px}
+  section.first{margin-top:0;border-top:0;padding-top:0}
+
+  /* live view */
+  .live{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:28px;align-items:start}
+  @media (max-width:900px){.live{grid-template-columns:1fr}}
+  .stage{position:relative}
+  canvas#field{display:block;width:100%;border:1px solid var(--rule);background:#fafafa}
+  .bar{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
+  .btn{font:inherit;font-size:13px;background:#fff;color:var(--ink);border:1px solid var(--ink);padding:3px 11px;cursor:pointer}
+  .btn.primary{background:var(--ink);color:#fff;min-width:64px}
+  .seg{display:inline-flex;border:1px solid var(--ink)}
+  .seg button{font:inherit;font-size:13px;background:#fff;color:var(--ink);border:0;border-right:1px solid var(--ink);padding:3px 10px;cursor:pointer}
+  .seg button:last-child{border-right:0}
+  .seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+  input[type=range]{flex:1;min-width:140px;accent-color:#141414}
+  .clock{font-size:13px;min-width:56px;text-align:right}
+  .legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;color:var(--muted);margin-top:10px;align-items:center}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:-1px;margin-right:5px}
+  .ramp{display:inline-block;width:120px;height:10px;vertical-align:-1px;margin:0 6px;
+        background:linear-gradient(90deg,#1d5fa6,#a9c3e0 30%,#f4f4f2 50%,#efc39f 70%,#c8661c)}
+
+  .side .lbl{font-size:12px;color:var(--muted)}
+  .big{font-size:44px;font-weight:800;line-height:1;letter-spacing:-1px}
+  .big small{font-size:16px;font-weight:600;letter-spacing:0;margin-left:2px}
+  .status{font-size:13px;margin:4px 0 10px;min-height:20px}
+  .status b{color:var(--bad)}
+  canvas#spark{display:block;width:100%;height:90px}
+  .focus{margin-top:12px;padding-top:10px;border-top:1px solid var(--rule2);display:none}
+  .focus .num{font-size:22px;font-weight:700;color:var(--def)}
+  .info{margin-top:12px;padding-top:10px;border-top:1px solid var(--rule2);font-size:13px}
+  .info .res{font-weight:700}
+  .info .desc{color:var(--muted);font-size:12px;margin-top:4px}
+  .picker{margin-top:14px;padding-top:10px;border-top:1px solid var(--rule2)}
+  .picker select{font:inherit;font-size:13px;width:100%;padding:4px 6px;border:1px solid var(--ink);background:#fff;border-radius:0}
+
+  /* curves */
+  .two{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:32px;align-items:start}
+  @media (max-width:900px){.two{grid-template-columns:1fr}}
+  svg text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+  .stat{display:grid;grid-template-columns:1fr 1fr;gap:10px 20px;margin-top:4px}
+  .stat div{border-top:1px solid var(--rule);padding-top:8px}
+  .stat b{display:block;font-size:26px;letter-spacing:-.5px}
+  .stat span{font-size:12px;color:var(--muted)}
+
+  /* tables */
+  table.t{border-collapse:collapse;width:100%;font-size:13px}
+  .t th{font-size:11px;font-weight:600;color:var(--muted);text-align:right;padding:0 6px 6px;border-bottom:1px solid var(--ink);white-space:nowrap}
+  .t td{padding:5px 6px;border-bottom:1px solid var(--rule2);text-align:right;white-space:nowrap}
+  .t th:nth-child(-n+2),.t td:nth-child(-n+2){text-align:left}
+  .t td.rk{color:var(--faint);width:22px;padding-left:0}
+  .t tr.click{cursor:pointer}
+  .t tr.click:hover td{background:#f5f8fc}
+  .t tr.on td{background:#e8f0fa}
+  .t td.nm{font-weight:600}
+  .t td.nm span{font-weight:400;color:var(--muted);font-size:12px;margin-left:4px}
+  .t svg{display:block}
+  .note{font-size:12px;color:var(--muted);margin-top:8px}
+
+  .how{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;font-size:13px;color:#333}
+  @media (max-width:900px){.how{grid-template-columns:1fr}}
+  .how h3{font-size:13px;margin:0 0 4px}
+  .how p{margin:0 0 8px}
+  a{color:var(--ink)}
+  @media (max-width:600px){
+    .wrap{padding:20px 14px 40px} h1{font-size:24px} .big{font-size:38px}
+    .t .hide{display:none}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="kicker" id="kicker"></p>
+    <h1>Who owns the pocket?</h1>
+    <p class="lede">Every spot on the field belongs to the team that would get there first. Colour the field that way,
+      frame by frame, and you can watch the space around the quarterback shrink as the rush arrives. Then measure it.</p>
+  </header>
+
+  <section class="first">
+    <div class="live">
+      <div class="stage">
+        <canvas id="field" aria-label="Animated space control map of the selected play"></canvas>
+        <div class="bar">
+          <button class="btn primary" id="play">Pause</button>
+          <input type="range" id="scrub" min="0" max="100" value="0" step="1" aria-label="Time after the snap">
+          <span class="clock" id="clock">0.0 s</span>
+          <span class="seg" id="speed"><button data-s="0.5">0.5x</button><button data-s="1" aria-pressed="true">1x</button></span>
+          <span class="seg" id="zoom"><button data-v="pocket" aria-pressed="true">Pocket</button><button data-v="field">Full width</button></span>
+        </div>
+        <div class="legend">
+          <span>Defense gets there first<span class="ramp"></span>Offense gets there first</span>
+          <span><i style="background:#1d5fa6"></i>Pass rusher</span>
+          <span><i style="background:#fff;border:2px solid #1d5fa6;width:8px;height:8px"></i>Coverage</span>
+          <span><i style="background:#2a2a2a"></i>Offense</span>
+          <span>Dashed circle: the pocket, 3 yds around the QB</span>
+        </div>
+      </div>
+      <div class="side">
+        <div class="lbl">Pocket held by the offense</div>
+        <div class="big" id="share">0<small>%</small></div>
+        <div class="status" id="status"></div>
+        <canvas id="spark"></canvas>
+        <div class="focus" id="focus"><div class="lbl" id="focusName"></div><div><span class="num" id="focusVal">0.0</span> sq yds of the pocket are his right now</div></div>
+        <div class="info" id="info"></div>
+        <div class="picker"><div class="lbl" style="margin-bottom:4px">Choose a play</div><select id="pick"></select></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="two">
+      <div>
+        <h2 id="curveTitle"></h2>
+        <p class="sub">Share of pockets still standing at each moment after the snap. A pocket collapses when the
+          offense holds less than half of the 3 yard circle. Plays that end in a throw before that are counted
+          until the throw, then left out (survival analysis), so quick throws do not flatter anyone.</p>
+        <svg id="curves" viewBox="0 0 560 300" width="100%" role="img" aria-label="Pocket survival curves"></svg>
+      </div>
+      <div>
+        <div class="stat" id="stats"></div>
+        <p class="note" id="gapNote"></p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="two">
+      <div>
+        <h2>Pass rushers who take the most pocket</h2>
+        <p class="sub">Average square yards of the pocket a rusher owns between 0.5 and 2.5 s after the snap.
+          Click a name to watch his best rep above.</p>
+        <table class="t" id="rush"></table>
+        <p class="note" id="rushNote"></p>
+      </div>
+      <div>
+        <h2>Offensive lines that keep the pocket</h2>
+        <p class="sub">Share of pockets still standing 2.5 s after the snap, four man rushes only, so a team is
+          not marked down for facing more blitzes. Bars are 90% ranges from resampling games.</p>
+        <table class="t" id="ol"></table>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="how">
+      <div>
+        <h3>The model</h3>
+        <p id="modelTxt"></p>
+        <p>The QB is left out on purpose. The pocket is the space his teammates protect for him. The same idea,
+          pitch control, is standard in football (soccer) tracking analysis.</p>
+      </div>
+      <div>
+        <h3>Does it work?</h3>
+        <p id="checkTxt"></p>
+      </div>
+      <div>
+        <h3>What it cannot see</h3>
+        <p>The model treats every player as equally fast and lets a rusher run straight through a blocker, so
+          it reads an engaged rusher as more dangerous than he is. Tracking stops at the throw. Eight weeks of
+          one season. A mobile QB who escapes keeps his pocket, because the circle moves with him.</p>
+        <p><a href="https://github.com/ryumichalski/nfl-pocket-control">Code and method</a> · Data: NFL Big Data Bowl 2023, NFL Next Gen Stats and PFF.</p>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>const R=/*RESULTS*/null;</script>
+<script>
+(function(){
+  const M = R.meta, FPS = 10;
+  const REACT = M.react, VMAX = M.vmax, KK = Math.PI / (Math.sqrt(3) * M.sigma);
+  const WIDTH = 53.3, ASPECT = 30 / 53.3;
+  // two views with the same shape: the whole field width, or zoomed on the pocket
+  const VIEWS = {field: {w: 53.3, back: 12, step: 0.5}, pocket: {w: 26, back: 12, step: 0.25}};
+  let view = "pocket";
+  const OFF = {k:1, o:1}, DEF = {r:1, c:1};
+  const pct = v => Math.round(100 * v) + "%";
+  const $ = id => document.getElementById(id);
+
+  $("kicker").textContent = `NFL 2021 weeks 1 to 8 · ${M.dropbacks.toLocaleString()} dropbacks · ${M.games} games · player tracking at 10 frames a second`;
+
+  // ---------- play decoding ----------
+  function dec(arr){ return arr.map(a => { const o = new Float32Array(a.length); let s = 0; for (let i = 0; i < a.length; i++){ s += a[i]; o[i] = s / 10; } return o; }); }
+  function load(id){
+    const p = R.plays[id];
+    if (!p._d) p._d = {x: dec(p.x), y: dec(p.y), vx: dec(p.vx), vy: dec(p.vy)};
+    return p;
+  }
+  const at = (a, f) => { const i = Math.floor(f), j = Math.min(i + 1, a.length - 1), u = f - i; return a[i] * (1 - u) + a[j] * u; };
+
+  // ---------- control model, same as model.py ----------
+  let TMIN = 0;
+  function control(p, f, cx, cy){
+    // returns the offense's share of the spot (cx, cy) at fractional frame f. TMIN keeps the faster team's time.
+    let toff = 1e9, tdef = 1e9;
+    for (let i = 0; i < p.e.length; i++){
+      const r = p.e[i][0]; if (!OFF[r] && !DEF[r]) continue;
+      const D = p._d, ex = at(D.x[i], f) + at(D.vx[i], f) * REACT, ey = at(D.y[i], f) + at(D.vy[i], f) * REACT;
+      const t = REACT + Math.hypot(cx - ex, cy - ey) / VMAX;
+      if (OFF[r]) { if (t < toff) toff = t; } else if (t < tdef) tdef = t;
+    }
+    TMIN = Math.min(toff, tdef);
+    return 1 / (1 + Math.exp(-KK * (tdef - toff)));
+  }
+  window.__control = (id, f, x, y) => control(load(id), f, x, y);   // used by the test that checks this matches Python
+
+  // colour ramp: 0 = defense blue, 0.5 = paper, 1 = offense orange
+  const STOPS = [[0,[29,95,166]],[0.3,[146,182,222]],[0.5,[246,246,243]],[0.7,[238,186,144]],[1,[200,102,28]]];
+  function ramp(v){
+    for (let i = 1; i < STOPS.length; i++) if (v <= STOPS[i][0]){
+      const [a, ca] = STOPS[i-1], [b, cb] = STOPS[i], u = (v - a) / (b - a);
+      return [0,1,2].map(k => Math.round(ca[k] + (cb[k] - ca[k]) * u));
+    }
+    return STOPS[STOPS.length-1][1];
+  }
+
+  // ---------- live view ----------
+  const cv = $("field"), sp = $("spark");
+  const off = document.createElement("canvas"), octx = off.getContext("2d");
+  let img = null;
+  function viewBox(p){
+    const V = VIEWS[view], h = V.w * ASPECT;
+    let left = WIDTH;            // field y at the left edge of the screen
+    if (view === "pocket"){ const qi = p.e.findIndex(e => e[0] === "q"); left = Math.min(WIDTH, Math.max(V.w, p._d.y[qi][0] + V.w / 2)); }
+    return {w: V.w, h, left, back: V.back, fwd: h - V.back, step: V.step};
+  }
+  let cur = null, t = 0, playing = true, speed = 1, last = null, hold = 0, focusIdx = -1;
+
+  function size(c, h){
+    const r = window.devicePixelRatio || 1, w = c.clientWidth || 600, H = h || w * ASPECT;
+    if (c.width !== Math.round(w * r) || c.height !== Math.round(H * r)){ c.width = Math.round(w * r); c.height = Math.round(H * r); c.style.height = H + "px"; }
+    const g = c.getContext("2d"); g.setTransform(r, 0, 0, r, 0, 0); return [g, w, H];
+  }
+
+  function drawField(){
+    const p = cur, f = Math.min(t * FPS, p.n - 1);
+    const [g, W, H] = size(cv), V = viewBox(p);
+    const NX = Math.round(V.w / V.step), NY = Math.round(V.h / V.step);
+    if (!img || off.width !== NX || off.height !== NY){ off.width = NX; off.height = NY; img = octx.createImageData(NX, NY); }
+    // heat map, screen up = downfield, screen left = offense's left.
+    // colour fades to paper where nobody is close, so it glows around the action
+    for (let j = 0; j < NY; j++){
+      const xf = V.fwd - (j + 0.5) * V.step;
+      for (let i = 0; i < NX; i++){
+        const yf = V.left - (i + 0.5) * V.step;
+        const c = ramp(control(p, f, xf, yf)), k = 4 * (j * NX + i);
+        const w = Math.max(0.12, Math.min(1, 1.5 - 0.42 * TMIN));
+        img.data[k] = 250 + (c[0] - 250) * w; img.data[k+1] = 250 + (c[1] - 250) * w; img.data[k+2] = 248 + (c[2] - 248) * w; img.data[k+3] = 255;
+      }
+    }
+    octx.putImageData(img, 0, 0);
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+    g.drawImage(off, 0, 0, W, H);
+    const s = W / V.w, sx = y => (V.left - y) * s, sy = x => (V.fwd - x) * s;
+    g.lineWidth = 1; g.strokeStyle = "rgba(20,20,20,.12)";
+    for (let x = -10; x <= V.fwd; x += 5){ g.beginPath(); g.moveTo(0, sy(x)); g.lineTo(W, sy(x)); g.stroke(); }
+    g.strokeStyle = "rgba(20,20,20,.55)"; g.beginPath(); g.moveTo(0, sy(0)); g.lineTo(W, sy(0)); g.stroke();
+    g.font = "11px -apple-system,Segoe UI,Helvetica,Arial,sans-serif"; g.fillStyle = "rgba(20,20,20,.6)";
+    g.fillText("Line of scrimmage", 6, sy(0) - 5);
+
+    const D = p._d, qi = p.e.findIndex(e => e[0] === "q");
+    // pocket circle
+    if (qi >= 0){
+      const qx = sx(at(D.y[qi], f)), qy = sy(at(D.x[qi], f));
+      g.setLineDash([5, 4]); g.lineWidth = 1.5; g.strokeStyle = "#141414";
+      g.beginPath(); g.arc(qx, qy, M.R * s, 0, 7); g.stroke(); g.setLineDash([]);
+    }
+    const Rr = Math.max(3.4, Math.min(9, 0.45 * s));
+    const draw = role => p.e.forEach((e, i) => {
+      if (e[0] !== role) return;
+      const px = sx(at(D.y[i], f)), py = sy(at(D.x[i], f));
+      g.beginPath(); g.arc(px, py, role === "q" ? Rr * 1.35 : Rr, 0, 7);
+      if (role === "c"){ g.fillStyle = "#fff"; g.fill(); g.lineWidth = 2; g.strokeStyle = "#1d5fa6"; g.stroke(); }
+      else if (role === "r"){ g.fillStyle = "#1d5fa6"; g.fill(); g.lineWidth = 1.5; g.strokeStyle = "#fff"; g.stroke(); }
+      else { g.fillStyle = role === "q" ? "#000" : "#2a2a2a"; g.fill(); g.lineWidth = 1.2; g.strokeStyle = "#fff"; g.stroke(); }
+      if (role === "q"){ g.fillStyle = "#fff"; g.font = `700 ${Math.max(8, Rr)}px -apple-system,Segoe UI,Helvetica,Arial,sans-serif`;
+        g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("QB", px, py + .5); g.textAlign = "left"; g.textBaseline = "alphabetic"; }
+      if (i === focusIdx){
+        g.lineWidth = 2; g.strokeStyle = "#141414"; g.beginPath(); g.arc(px, py, Rr + 4, 0, 7); g.stroke();
+        g.font = "700 12px -apple-system,Segoe UI,Helvetica,Arial,sans-serif";
+        const nm = R.rushers.find(r => r.nflId === p.focus).name;
+        g.lineWidth = 3; g.strokeStyle = "rgba(255,255,255,.9)"; g.strokeText(nm, px + Rr + 7, py - Rr - 4);
+        g.fillStyle = "#141414"; g.fillText(nm, px + Rr + 7, py - Rr - 4);
+      }
+    });
+    ["o","k","c","r","q"].forEach(draw);
+    if (f >= p.n - 1){
+      g.fillStyle = "#141414"; g.font = "700 13px -apple-system,Segoe UI,Helvetica,Arial,sans-serif";
+      g.fillText(`${p.res.startsWith("Sack") ? "Sack" : "Ball out"} at ${((p.n - 1) / FPS).toFixed(1)} s`, 8, 18);
+    }
+  }
+
+  function drawSide(){
+    const p = cur, f = Math.min(t * FPS, p.n - 1), s = at(p.share, f);
+    $("share").innerHTML = `${Math.round(100 * s)}<small>%</small>`;
+    $("share").style.color = s < M.collapse ? "var(--bad)" : "var(--ink)";
+    const c = p.collapse;
+    $("status").innerHTML = c != null && t >= c ? `<b>Pocket collapsed at ${c.toFixed(1)} s</b>` :
+      (f >= p.n - 1 ? (c == null ? "Pocket held until the ball came out" : "") : "Pocket standing");
+    if (p.taken){ $("focusVal").textContent = at(p.taken, f).toFixed(1); }
+    // sparkline of the pocket share
+    const [g, W, H] = size(sp, 90), T = Math.max(4, (p.n - 1) / FPS);
+    const X = i => 26 + i / FPS / T * (W - 30), Y = v => 6 + (1 - v) * (H - 20);
+    g.clearRect(0, 0, W, H);
+    g.font = "10px -apple-system,Segoe UI,Helvetica,Arial,sans-serif"; g.fillStyle = "#9a9a9a";
+    [[1,"100%"],[0.5,"50%"],[0,"0%"]].forEach(([v,l]) => { g.fillText(l, 0, Y(v) + 3); g.strokeStyle = v === .5 ? "#e7b49c" : "#eee"; g.beginPath(); g.moveTo(26, Y(v)); g.lineTo(W, Y(v)); g.stroke(); });
+    for (let s2 = 1; s2 <= T; s2++){ g.fillText(s2 + "s", X(s2 * FPS) - 6, H - 2); }
+    g.strokeStyle = "#d8d8d8"; g.lineWidth = 1.5; g.beginPath();
+    p.share.forEach((v, i) => i ? g.lineTo(X(i), Y(v)) : g.moveTo(X(i), Y(v))); g.stroke();
+    g.strokeStyle = "#141414"; g.lineWidth = 2; g.beginPath();
+    for (let i = 0; i <= Math.floor(f); i++){ i ? g.lineTo(X(i), Y(p.share[i])) : g.moveTo(X(i), Y(p.share[i])); }
+    g.lineTo(X(f), Y(s)); g.stroke();
+    g.fillStyle = s < M.collapse ? "#b4400f" : "#141414"; g.beginPath(); g.arc(X(f), Y(s), 3.5, 0, 7); g.fill();
+  }
+
+  function frame(){ drawField(); drawSide(); $("clock").textContent = t.toFixed(1) + " s"; $("scrub").value = Math.round(t * FPS); }
+
+  function show(id){
+    cur = load(id); t = 0; hold = 0;
+    focusIdx = cur.focus ? cur.e.findIndex(e => e[2] === cur.focus) : -1;
+    $("scrub").max = cur.n - 1;
+    const fr = cur.focus ? R.rushers.find(r => r.nflId === cur.focus) : null;
+    $("focus").style.display = fr ? "block" : "none";
+    if (fr) $("focusName").textContent = `${fr.name}, ${fr.team}`;
+    const dn = ["","1st","2nd","3rd","4th"][cur.down];
+    $("info").innerHTML = `<div class="res">${cur.res}</div>
+      <div>${cur.off} offense vs ${cur.dfn} · ${dn} and ${cur.ytg} · Q${cur.q} ${cur.clock}</div>
+      <div>${cur.rushers} rushers · ${cur.cov.replace("Cover-","Cover ")}</div>
+      <div class="desc">${cur.desc.replace(/^\(\d+:\d+\)\s*/,"")}</div>`;
+    $("pick").value = id;
+    document.querySelectorAll("#rush tr").forEach(tr => tr.classList.toggle("on", tr.dataset.id === id));
+    frame();
+  }
+
+  function tick(now){
+    if (last === null) last = now;
+    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    if (playing && cur){
+      const L = (cur.n - 1) / FPS;
+      if (t < L) t = Math.min(L, t + dt * speed); else { hold += dt; if (hold > 1.8){ hold = 0; t = 0; } }
+      frame();
+    }
+    requestAnimationFrame(tick);
+  }
+
+  // picker
+  const groups = {};
+  Object.entries(R.plays).forEach(([id, p]) => p.tags.forEach(tg => {
+    const g = tg.endsWith("best rep") ? "Best reps of the top rushers" : tg;
+    (groups[g] = groups[g] || []).push([id, p, tg]);
+  }));
+  const order = ["Best reps of the top rushers", "Fastest collapse", "Pocket held 4+ s", "Four man rush", "Blitz"];
+  $("pick").innerHTML = order.filter(g => groups[g]).map(g => `<optgroup label="${g}">` + groups[g].map(([id, p, tg]) =>
+    `<option value="${id}">${tg.endsWith("best rep") ? tg.replace(", best rep","") + ": " : ""}${p.off} vs ${p.dfn}, ${p.res}</option>`).join("") + "</optgroup>").join("");
+  $("pick").onchange = e => show(e.target.value);
+  $("play").onclick = e => { playing = !playing; e.target.textContent = playing ? "Pause" : "Play"; last = null; };
+  $("scrub").oninput = e => { t = +e.target.value / FPS; hold = 0; frame(); };
+  document.querySelectorAll("#speed button").forEach(b => b.onclick = () => { speed = +b.dataset.s;
+    document.querySelectorAll("#speed button").forEach(x => x.setAttribute("aria-pressed", x === b)); });
+  document.querySelectorAll("#zoom button").forEach(b => b.onclick = () => { view = b.dataset.v;
+    document.querySelectorAll("#zoom button").forEach(x => x.setAttribute("aria-pressed", x === b)); frame(); });
+  window.addEventListener("resize", () => cur && frame());
+
+  // ---------- survival curves ----------
+  (function(){
+    const C = R.curves, f4 = C["Four man rush"], bl = C["Blitz (5+)"], G = R.grid;
+    const sooner = (f4.median - bl.median).toFixed(1);
+    $("curveTitle").textContent = `A blitz breaks the pocket ${sooner} s sooner`;
+    const W = 560, H = 300, L = 40, Rm = 20, T = 12, B = 34;
+    const x = v => L + v / 4 * (W - L - Rm), y = v => T + (1 - v) * (H - T - B);
+    let s = "";
+    for (let v = 0; v <= 1.001; v += 0.25){ s += `<line x1="${L}" x2="${W-Rm}" y1="${y(v)}" y2="${y(v)}" stroke="${v===0?"#141414":"#ececec"}"/>
+      <text x="${L-6}" y="${y(v)+4}" font-size="11" fill="#6b6b6b" text-anchor="end">${Math.round(v*100)}%</text>`; }
+    for (let v = 0; v <= 4; v++) s += `<text x="${x(v)}" y="${H-B+16}" font-size="11" fill="#6b6b6b" text-anchor="middle">${v} s</text>`;
+    s += `<text x="${(L+W-Rm)/2}" y="${H-4}" font-size="11" fill="#6b6b6b" text-anchor="middle">Time after the snap</text>`;
+    s += `<line x1="${x(M.mark)}" x2="${x(M.mark)}" y1="${T}" y2="${H-B}" stroke="#141414" stroke-dasharray="3 3"/>`;
+    const path = (c, col, w) => `<path d="${c.s.map((v,i)=>(i?"L":"M")+x(G[i]).toFixed(1)+","+y(v).toFixed(1)).join("")}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linejoin="round"/>`;
+    s += path(f4, "#141414", 2.5) + path(bl, "#b4400f", 2.5);
+    const lab = (c, col, dy) => `<circle cx="${x(M.mark)}" cy="${y(c.at)}" r="4" fill="${col}"/>
+      <text x="${x(M.mark)+8}" y="${y(c.at)+dy}" font-size="12" font-weight="700" fill="${col}">${pct(c.at)}</text>`;
+    s += lab(f4, "#141414", -8) + lab(bl, "#b4400f", 18);
+    s += `<text x="${x(0.15)}" y="${y(0.36)}" font-size="12" font-weight="700" fill="#141414">Four man rush</text>
+          <text x="${x(0.15)}" y="${y(0.36)+16}" font-size="12" font-weight="700" fill="#b4400f">Blitz, 5 or more</text>`;
+    $("curves").innerHTML = s;
+    $("stats").innerHTML = `
+      <div><b>${f4.median.toFixed(1)} s</b><span>Median time to collapse, four man rush (${f4.n.toLocaleString()} plays)</span></div>
+      <div><b style="color:#b4400f">${bl.median.toFixed(1)} s</b><span>Median time to collapse, blitz (${bl.n.toLocaleString()} plays)</span></div>
+      <div><b>${pct(f4.at)}</b><span>Pockets still standing at ${M.mark} s, four man rush</span></div>
+      <div><b style="color:#b4400f">${pct(bl.at)}</b><span>Pockets still standing at ${M.mark} s, blitz</span></div>`;
+    $("gapNote").textContent = `Gap at ${M.mark} s: ${Math.round(100*R.gap.point)} points, 90% range ${Math.round(100*R.gap.lo)} to ${Math.round(100*R.gap.hi)} from resampling games. This is what a blitz buys. Whether it pays off depends on whether the QB gets rid of the ball first.`;
+  })();
+
+  // ---------- tables ----------
+  (function(){
+    const mx = Math.max(...R.rushers.map(r => r.space));
+    const bar = (v, m, col) => `<svg width="70" height="10"><rect width="${70 * v / m}" height="10" fill="${col}"/></svg>`;
+    $("rush").innerHTML = `<tr><th></th><th>Rusher</th><th>Sq yds</th><th class="hide"></th><th>PFF pressure</th><th class="hide">Rushes</th></tr>` +
+      R.rushers.map((r, i) => `<tr class="click" data-id="${r.best}"><td class="rk">${i+1}</td>
+        <td class="nm">${r.name}<span>${r.pos}, ${r.team}</span></td><td><b>${r.space.toFixed(1)}</b></td>
+        <td class="hide">${bar(r.space, mx, "#1d5fa6")}</td><td>${pct(r.press)}</td><td class="hide">${r.reps}</td></tr>`).join("");
+    $("rush").querySelectorAll("tr.click").forEach(tr => tr.onclick = () => { show(tr.dataset.id); playing = true; $("play").textContent = "Pause";
+      document.querySelector(".live").scrollIntoView({behavior: "smooth", block: "start"}); });
+    $("rushNote").textContent = `League average ${M.league_space.toFixed(1)} sq yds per rusher. Minimum ${M.min_reps} rushes, ${R.n_rushers} players qualify. Interior linemen top the list because the pocket is the space right around the QB; edge rushers like Garrett win more by PFF pressure.`;
+
+    const W = 150, lo = 0.5, hi = 0.95, X = v => (v - lo) / (hi - lo) * W;
+    $("ol").innerHTML = `<tr><th></th><th>Offense</th><th>Standing</th><th style="text-align:center">${pct(lo)} to ${pct(hi)}</th><th class="hide">Plays</th></tr>` +
+      R.ol.map((o, i) => `<tr><td class="rk">${i+1}</td><td class="nm">${o.team}</td><td><b>${pct(o.standing)}</b></td>
+        <td><svg width="${W}" height="12" style="margin:0 auto"><line x1="0" x2="${W}" y1="6" y2="6" stroke="#ececec"/>
+          <line x1="${X(R.curves["Four man rush"].at)}" x2="${X(R.curves["Four man rush"].at)}" y1="0" y2="12" stroke="#9a9a9a"/>
+          <line x1="${X(o.lo)}" x2="${X(o.hi)}" y1="6" y2="6" stroke="#141414" stroke-width="2"/>
+          <circle cx="${X(o.standing)}" cy="6" r="3.5" fill="#141414"/></svg></td><td class="hide">${o.n}</td></tr>`).join("");
+  })();
+
+  // ---------- method text ----------
+  $("modelTxt").textContent = `For each spot, each player's time to get there: ${M.react} s moving along his current velocity, then a straight run at ${M.vmax} yds per second. Each team's time is its fastest player's. The team that gets there first owns the spot, softened by a logistic curve so a close race gives about 50%. The pocket is the ${M.R} yard circle around the QB (${M.disk_area} sq yds). It collapses when the offense holds less than ${Math.round(M.collapse*100)}% of it.`;
+  const VV = R.valid;
+  $("checkTxt").textContent = `Checked against PFF's pressure labels, which the model never sees. At 1.5 s after the snap, the pocket share already separates plays that will see pressure from those that won't (AUC ${VV.auc_pocket.toFixed(2)}, where 0.5 is a coin flip). The closest rusher's distance at that moment cannot (${VV.auc_dist.toFixed(2)}). ${pct(VV.sack_collapsed)} of sacks come after a collapsed pocket, against ${pct(VV.clean_collapsed)} of plays with no pressure. The 3 yard circle beat 4 and 5 yards on the first test. Rusher scores repeat across halves of the season (r = ${R.rush_stab.toFixed(2)}) and track PFF pressure rate (r = ${R.rush_corr.toFixed(2)}).`;
+
+  // start on the top rusher's best rep
+  show(R.rushers[0].best);
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
